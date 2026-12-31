@@ -19,9 +19,7 @@ Built on the **[jebao-doser](https://github.com/m0s4ik/jebao-doser)** Python lib
 
 | Model | Heads | Status |
 |---|---|---|
-| Jebao **DOSER 3.4** WiFi | 4 | ✅ tested (firmware 04X3000R) |
-| Jebao **DOSER 3.1** / **DOSER 3.2** WiFi | 1 / 2 | should work (same Gizwits platform): reports welcome |
-| Jebao **MD 4.4** | 4 | should work (same Gizwits platform): reports welcome |
+| Jebao **DOSER 3.4** WiFi | 4 | ✅ tested (firmware 04020037) |
 
 Jebao DOSER 3.4 WiFi at a glance:
 
@@ -113,9 +111,3 @@ automation:
 - Security: anyone who can reach the pump on TCP 12416 can control it. Keep it on an isolated IoT network and allow that port only from Home Assistant.
 
 The integration icon is the icon of the official Jebao Aqua app, used to identify the brand. Not affiliated with Jebao or Gizwits. MIT license.
-
-## Support
-
-If this integration saved you some time, you can [buy me a coffee ☕](https://buymeacoffee.com/m0s4ik): it keeps the next one coming.
-
-<a href="https://buymeacoffee.com/m0s4ik"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%E2%98%95&slug=m0s4ik&button_colour=FFDD00&font_colour=000000&font_family=Inter&outline_colour=000000&coffee_colour=ffffff" height="40" alt="Buy me a coffee"></a>
