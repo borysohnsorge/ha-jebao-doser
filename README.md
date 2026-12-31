@@ -3,7 +3,7 @@
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![Release](https://img.shields.io/github/v/release/borysohnsorge/ha-jebao-doser)](https://github.com/borysohnsorge/ha-jebao-doser/releases)
 [![Validate](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml/badge.svg)](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.2%2B-41BDF5?logo=homeassistant)](https://www.home-assistant.io/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-41BDF5?logo=homeassistant)](https://www.home-assistant.io/)
 [![License: MIT](https://img.shields.io/github/license/borysohnsorge/ha-jebao-doser)](LICENSE)
 
 <p align="center"><img src="images/jebao-doser-3.4.jpg" alt="Jebao DOSER 3.4 WiFi 4-head aquarium dosing pump" width="560"><br><sub>Jebao DOSER 3.4 WiFi (product image © Jebao)</sub></p>
@@ -69,7 +69,9 @@ Without a stop, the pump is stopped after three times the nominal duration, and 
 
 ## Pump schedule
 
-`jebao_doser.set_schedule` replaces the schedule stored in the pump, which then runs without Home Assistant:
+*Settings → Devices & services → Jebao Doser (local) → Configure (gear) → **Pump schedule***: choose a head, add, edit or remove doses (time and ml) and submit. The schedule is written to the pump and read back; the pump then doses by itself, without Home Assistant.
+
+The same from an automation or script, with `jebao_doser.set_schedule` (replaces every dose of the head):
 
 ```yaml
 action: jebao_doser.set_schedule

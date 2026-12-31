@@ -28,6 +28,12 @@
   "options": {
     "step": {
       "init": {
+        "menu_options": {
+          "schedule": "Programma della pompa",
+          "settings": "Impostazioni"
+        }
+      },
+      "settings": {
         "data": {
           "heads": "Numero di teste",
           "ml_per_minute": "Portata per testa (ml/min)"
@@ -35,7 +41,38 @@
         "data_description": {
           "ml_per_minute": "Serve a trasformare i ml in secondi per le dosi manuali. Circa 50 sulla DOSER 3.4: misurala per essere precisi."
         }
+      },
+      "schedule": {
+        "title": "Programma della pompa",
+        "description": "Scegli una testa. Accanto: dosi e ml per giorno di dosaggio, ✓ attivo, ✗ spento.",
+        "data": {
+          "head": "Testa"
+        }
+      },
+      "edit": {
+        "title": "Programma della testa {head}",
+        "description": "Il salvataggio sostituisce tutto il programma nella pompa. La pompa poi dosa da sola, anche senza Home Assistant.",
+        "data": {
+          "doses": "Dosi",
+          "interval_days": "Intervallo (giorni)",
+          "enabled": "Programma attivo",
+          "max_ml_per_day": "Limite giornaliero"
+        },
+        "data_description": {
+          "doses": "Al massimo una dose per ora, ml interi.",
+          "interval_days": "0 = ogni giorno",
+          "max_ml_per_day": "Limite di sicurezza: un programma con più ml al giorno non viene scritto."
+        }
       }
+    },
+    "error": {
+      "one_per_hour": "È possibile una sola dose per ora.",
+      "over_limit": "{details} ml al giorno superano il limite giornaliero.",
+      "not_written": "Non salvato. {details}"
+    },
+    "abort": {
+      "schedule_written": "Scritto nella pompa e riletto: testa {head}, {count} dosi, {total} ml per giorno di dosaggio.",
+      "not_connected": "La pompa non è connessa. Riprova quando è online."
     }
   },
   "entity": {
@@ -165,6 +202,18 @@
         "max_ml_per_day": {
           "name": "Limite giornaliero",
           "description": "Rifiuta un programma con più ml al giorno"
+        }
+      }
+    }
+  },
+  "selector": {
+    "doses": {
+      "fields": {
+        "time": {
+          "name": "Ora"
+        },
+        "ml": {
+          "name": "Quantità"
         }
       }
     }
