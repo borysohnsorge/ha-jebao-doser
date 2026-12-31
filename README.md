@@ -1,7 +1,14 @@
 # Jebao Doser for Home Assistant — local, no cloud (HACS)
 
+> [!NOTE]
+> **This is a fork of [m0s4ik/ha-jebao-doser](https://github.com/m0s4ik/ha-jebao-doser)** (version 0.3.1), developed separately. The original integration and its [jebao-doser](https://github.com/m0s4ik/jebao-doser) library are by **[m0s4ik](https://github.com/m0s4ik)**, MIT license. Please report problems with this version [here](https://github.com/borysohnsorge/ha-jebao-doser/issues), not to the original author.
+>
+> **Added in this fork:** pump calibration, editing the schedule stored in the pump, scheduled doses in Activity, flow per head, Polish translation, support for ESP8266 modules (`00ESP826`, firmware 04020037), a 5 s heartbeat (these modules drop a client after about 14 s of silence).
+>
+> Both use the domain `jebao_doser`: install only one of them.
+
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fborysohnsorge%2Fha-jebao-doser%2Fmain%2Fcustom_components%2Fjebao_doser%2Fmanifest.json&query=%24.version&prefix=v&label=version&color=blue)](#versions)
+[![Release](https://img.shields.io/github/v/release/borysohnsorge/ha-jebao-doser?label=release&color=blue)](https://github.com/borysohnsorge/ha-jebao-doser/releases/latest)
 [![Validate](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml/badge.svg)](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml)
 [![Home Assistant, minimum](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fborysohnsorge%2Fha-jebao-doser%2Fmain%2Fhacs.json&query=%24.homeassistant&suffix=%2B&label=Home%20Assistant&color=41BDF5&logo=homeassistant)](#versions)
 [![Home Assistant, runs on](https://img.shields.io/badge/runs%20on%20HA-2026.12.4-success?logo=homeassistant)](#versions)
@@ -10,8 +17,6 @@
 <p align="center"><img src="images/jebao-doser-3.4.jpg" alt="Jebao DOSER 3.4 WiFi 4-head aquarium dosing pump" width="560"><br><sub>Jebao DOSER 3.4 WiFi (product image © Jebao)</sub></p>
 
 Home Assistant custom integration for **Jebao WiFi aquarium dosing pumps**: Jebao **DOSER 3.4** (tested) and other Gizwits based Jebao dosers (**DOSER 3.1**, **DOSER 3.2**, **MD 4.4**). It talks to the pump over the **local network** (local push), with no Jebao/Gizwits cloud and no account.
-
-> **Fork** of [m0s4ik/ha-jebao-doser](https://github.com/m0s4ik/ha-jebao-doser). Added here: pump calibration, editing the pump's own schedule, flow per head, Polish translation, ESP8266 modules (`00ESP826`, firmware 04020037: wrong product key in the original) and a 5 s heartbeat (these modules drop a client after about 14 s of silence).
 
 See in Home Assistant when each head doses, the dosing schedule (times, ml per day, interval in days), the last dose of every head and the pump alarms, and use them in automations: for example a notification if a scheduled dose did not run, or if the pump goes offline.
 
@@ -37,7 +42,7 @@ Jebao DOSER 3.4 WiFi at a glance:
 
 ## Versions
 
-The version badge at the top is read from `manifest.json` on `main`, the minimum Home Assistant version from `hacs.json`.
+The badges at the top show the latest [release](https://github.com/borysohnsorge/ha-jebao-doser/releases) and the minimum Home Assistant version from `hacs.json`.
 
 | | |
 |---|---|
