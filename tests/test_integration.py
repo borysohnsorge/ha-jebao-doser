@@ -4,6 +4,7 @@ import pytest
 import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.data_entry_flow import FlowManagerIndexView
 
 from custom_components.jebao_doser import coordinator as coord
 from custom_components.jebao_doser.gizwits import doser as lib_doser, encode_schedule, schedule
@@ -134,3 +135,55 @@ async def test_manual_dose_uses_flow(hass, entry, pump):
     entry.runtime_data.flow[1] = 300
     await press(hass, entry, "dose_1")  # 1 ml = 0.2 s
     assert not pump.status["channe1"]
+
+
+async def open_editor(hass, entry, head):
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["type"] == "menu"
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "schedule"})
+    return await hass.config_entries.options.async_configure(flow["flow_id"], {"head": str(head)})
+
+
+def form(*doses, **kw):
+    return {
+        "doses": [{"time": t, "ml": ml} for t, ml in doses], "interval_days": 0, "enabled": False,
+        "max_ml_per_day": 100, **kw,
+    }
+
+
+async def test_schedule_editor(hass, entry, pump):
+    flow = await open_editor(hass, entry, 2)
+    assert flow["step_id"] == "edit"
+    # the form must be serialisable for the frontend, and show the schedule of the pump
+    view = FlowManagerIndexView(hass.config_entries.options)
+    fields = {f["name"]: f for f in view._prepare_result_json(flow)["data_schema"]}
+    assert fields["doses"]["description"]["suggested_value"] == [{"time": "06:05:00", "ml": 10}]
+    configure = hass.config_entries.options.async_configure
+    before = bytes(pump.state)
+    flow = await configure(flow["flow_id"], form(("05:00:00", 10), ("05:30:00", 10)))
+    assert flow["errors"] == {"base": "one_per_hour"}
+    flow = await configure(flow["flow_id"], form(("05:00:00", 10), ("05:00:00", 10)))
+    assert flow["errors"] == {"base": "one_per_hour"}
+    flow = await configure(flow["flow_id"], form(("05:00:00", 101)))
+    assert flow["errors"] == {"base": "over_limit"}
+    assert bytes(pump.state) == before
+    flow = await configure(flow["flow_id"], form(("05:00:00", 10), ("17:20:00", 7), interval_days=3, enabled=True))
+    assert flow["reason"] == "schedule_written"
+    assert schedule(pump.status, 2) == [{"time": "05:00", "amount": 10}, {"time": "17:20", "amount": 7}]
+    assert pump.status["IntervalT2"] == 3 and pump.status["Timer2ON"]
+    assert schedule(pump.status, 1) == [{"time": "06:05", "amount": 10}]
+
+
+async def test_schedule_editor_empty(hass, entry, pump):
+    flow = await open_editor(hass, entry, 1)
+    data = form()
+    del data["doses"]
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], data)
+    assert flow["reason"] == "schedule_written" and schedule(pump.status, 1) == []
+
+
+async def test_settings_still_saved(hass, entry, pump):
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "settings"})
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"heads": 4, "ml_per_minute": 42})
+    assert flow["type"] == "create_entry" and entry.options["ml_per_minute"] == 42

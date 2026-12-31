@@ -28,6 +28,12 @@
   "options": {
     "step": {
       "init": {
+        "menu_options": {
+          "schedule": "Harmonogram dozownika",
+          "settings": "Ustawienia"
+        }
+      },
+      "settings": {
         "data": {
           "heads": "Liczba głowic",
           "ml_per_minute": "Domyślny przepływ głowicy (ml/min)"
@@ -35,7 +41,38 @@
         "data_description": {
           "ml_per_minute": "Przelicza ml na sekundy przy dawkach z Home Assistant, dopóki głowica nie ma zmierzonego przepływu. Około 50 dla DOSER 3.4."
         }
+      },
+      "schedule": {
+        "title": "Harmonogram dozownika",
+        "description": "Wybierz głowicę. Obok: liczba dawek i ml na dzień dozowania, ✓ włączony, ✗ wyłączony.",
+        "data": {
+          "head": "Głowica"
+        }
+      },
+      "edit": {
+        "title": "Harmonogram głowicy {head}",
+        "description": "Zapis zastępuje cały harmonogram głowicy w dozowniku. Dozownik dozuje potem sam, także bez Home Assistant.",
+        "data": {
+          "doses": "Dawki",
+          "interval_days": "Odstęp (dni)",
+          "enabled": "Harmonogram włączony",
+          "max_ml_per_day": "Limit dobowy"
+        },
+        "data_description": {
+          "doses": "Najwyżej jedna dawka na godzinę, pełne ml.",
+          "interval_days": "0 = codziennie",
+          "max_ml_per_day": "Zabezpieczenie: harmonogram z większą sumą ml na dobę nie zostanie zapisany."
+        }
       }
+    },
+    "error": {
+      "one_per_hour": "Możliwa jest tylko jedna dawka na godzinę.",
+      "over_limit": "{details} ml na dobę przekracza limit dobowy.",
+      "not_written": "Nie zapisano. {details}"
+    },
+    "abort": {
+      "schedule_written": "Zapisano w dozowniku i odczytano z powrotem: głowica {head}, dawki: {count}, razem {total} ml na dzień dozowania.",
+      "not_connected": "Dozownik nie jest połączony. Spróbuj, gdy będzie online."
     }
   },
   "entity": {
@@ -165,6 +202,18 @@
         "max_ml_per_day": {
           "name": "Limit dobowy",
           "description": "Odrzuca harmonogram z większą sumą ml na dobę"
+        }
+      }
+    }
+  },
+  "selector": {
+    "doses": {
+      "fields": {
+        "time": {
+          "name": "Godzina"
+        },
+        "ml": {
+          "name": "Ilość"
         }
       }
     }
