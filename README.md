@@ -1,9 +1,10 @@
 # Jebao Doser for Home Assistant — local, no cloud (HACS)
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-[![Release](https://img.shields.io/github/v/release/borysohnsorge/ha-jebao-doser)](https://github.com/borysohnsorge/ha-jebao-doser/releases)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fborysohnsorge%2Fha-jebao-doser%2Fmain%2Fcustom_components%2Fjebao_doser%2Fmanifest.json&query=%24.version&prefix=v&label=version&color=blue)](#versions)
 [![Validate](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml/badge.svg)](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-41BDF5?logo=homeassistant)](https://www.home-assistant.io/)
+[![Home Assistant, minimum](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fborysohnsorge%2Fha-jebao-doser%2Fmain%2Fhacs.json&query=%24.homeassistant&suffix=%2B&label=Home%20Assistant&color=41BDF5&logo=homeassistant)](#versions)
+[![Home Assistant, runs on](https://img.shields.io/badge/runs%20on%20HA-2026.12.4-success?logo=homeassistant)](#versions)
 [![License: MIT](https://img.shields.io/github/license/borysohnsorge/ha-jebao-doser)](LICENSE)
 
 <p align="center"><img src="images/jebao-doser-3.4.jpg" alt="Jebao DOSER 3.4 WiFi 4-head aquarium dosing pump" width="560"><br><sub>Jebao DOSER 3.4 WiFi (product image © Jebao)</sub></p>
@@ -33,6 +34,25 @@ Jebao DOSER 3.4 WiFi at a glance:
 | Tubing | 1.5 m |
 | Connectivity | Wi-Fi 2.4 GHz + Bluetooth (ESP32-C3 module, Gizwits platform) |
 | Local protocol | TCP 12416, UDP 12414 (discovery) |
+
+## Versions
+
+The version badge at the top is read from `manifest.json` on `main`, the minimum Home Assistant version from `hacs.json`.
+
+| | |
+|---|---|
+| Runs on | Home Assistant **2026.12.4**, Home Assistant OS **18.4** |
+| Minimum | Home Assistant **2025.8.0** (not tested on it) |
+| Automatic tests | newest Home Assistant test package, on every push to `main` and pull request |
+
+| Version | Changes |
+|---|---|
+| **0.6.0** | scheduled doses in Activity (`due` / `confirmed`) |
+| **0.5.0** | schedule editor under *Configure* |
+| **0.4.0** | calibration, `set_schedule`, schedule switches, flow per head, fixes for ESP8266 modules, Polish |
+| 0.3.1 | last version of the original, where this fork starts |
+
+The installed version is shown in Home Assistant under *Settings → Devices & services → Jebao Doser (local)*, and in HACS.
 
 ## Entities
 
