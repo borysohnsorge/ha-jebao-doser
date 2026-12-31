@@ -5,7 +5,6 @@
 [![Validate](https://github.com/m0s4ik/ha-jebao-doser/actions/workflows/validate.yml/badge.svg)](https://github.com/m0s4ik/ha-jebao-doser/actions/workflows/validate.yml)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.2%2B-41BDF5?logo=homeassistant)](https://www.home-assistant.io/)
 [![License: MIT](https://img.shields.io/github/license/m0s4ik/ha-jebao-doser)](LICENSE)
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-m0s4ik-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/m0s4ik)
 
 <p align="center"><img src="images/jebao-doser-3.4.jpg" alt="Jebao DOSER 3.4 WiFi 4-head aquarium dosing pump" width="560"><br><sub>Jebao DOSER 3.4 WiFi (product image © Jebao)</sub></p>
 
