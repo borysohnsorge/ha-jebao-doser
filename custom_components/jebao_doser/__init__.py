@@ -14,7 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DEFAULT_MAX_ML_PER_DAY, DOMAIN
 from .coordinator import DoserCoordinator
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.EVENT, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 
 type DoserConfigEntry = ConfigEntry[DoserCoordinator]
 
@@ -103,6 +103,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DoserConfigEntry) -> boo
         await coordinator.async_abort_calibration("Home Assistant is stopping")
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stopping))
+    entry.async_on_unload(coordinator.async_track_schedule())
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

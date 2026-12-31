@@ -136,6 +136,19 @@
       "schedule_enabled": {
         "name": "Head {head} schedule enabled"
       }
+    },
+    "event": {
+      "scheduled_dose": {
+        "name": "Head {head} scheduled dose",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "due": "Due (not confirmed)",
+              "confirmed": "Confirmed by the pump"
+            }
+          }
+        }
+      }
     }
   },
   "services": {

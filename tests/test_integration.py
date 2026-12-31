@@ -1,10 +1,12 @@
 import asyncio
+from datetime import timedelta
 
 import pytest
 import voluptuous as vol
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.data_entry_flow import FlowManagerIndexView
+from homeassistant.util import dt as dt_util
 
 from custom_components.jebao_doser import coordinator as coord
 from custom_components.jebao_doser.gizwits import doser as lib_doser, encode_schedule, schedule
@@ -187,3 +189,46 @@ async def test_settings_still_saved(hass, entry, pump):
     flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "settings"})
     flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"heads": 4, "ml_per_minute": 42})
     assert flow["type"] == "create_entry" and entry.options["ml_per_minute"] == 42
+
+
+async def scheduled_dose(hass, entry, pump, monkeypatch, visible, interval_days=0):
+    monkeypatch.setattr(coord, "WATCH_INTERVAL", 0.05)
+    monkeypatch.setattr(coord, "WATCH_BEFORE", 0.1)
+    monkeypatch.setattr(coord, "WATCH_AFTER", 0.3)
+    entry.runtime_data.flow[2] = 500
+    await set_schedule(hass, entry, head=2, doses={"08:30": 1}, enabled=True, interval_days=interval_days)
+    c = entry.runtime_data
+    at = dt_util.now().replace(hour=8, minute=30, second=0, microsecond=0)
+    c._before_dose(at - timedelta(seconds=0.1))
+    assert c._watch_task
+    c._at_dose(at)
+    state = hass.states.get(eid(hass, entry, "event", "scheduled_dose_2"))
+    due = state.attributes.get("event_type")
+    if visible:  # the pump changes its status without telling
+        pump._bits(1 << 2, 1 << 2)
+        await asyncio.sleep(0.2)
+        pump._bits(1 << 2, 0)
+    await asyncio.wait_for(c._watch_task, 3)
+    await hass.async_block_till_done()
+    return due, hass.states.get(eid(hass, entry, "event", "scheduled_dose_2")).attributes.get("event_type")
+
+
+async def test_scheduled_dose_confirmed(hass, entry, pump, monkeypatch):
+    assert await scheduled_dose(hass, entry, pump, monkeypatch, True) == ("due", "confirmed")
+    assert hass.states.get(eid(hass, entry, "sensor", "last_dose_2")).state != "unknown"
+
+
+async def test_scheduled_dose_not_reported(hass, entry, pump, monkeypatch):
+    assert await scheduled_dose(hass, entry, pump, monkeypatch, False) == ("due", "due")
+    assert hass.states.get(eid(hass, entry, "sensor", "last_dose_2")).state == "unknown"
+
+
+async def test_scheduled_dose_with_interval_is_not_guessed(hass, entry, pump, monkeypatch):
+    assert await scheduled_dose(hass, entry, pump, monkeypatch, False, interval_days=2) == (None, None)
+
+
+async def test_no_event_when_schedule_off(hass, entry, pump):
+    await set_schedule(hass, entry, head=2, doses={"08:30": 1}, enabled=False)
+    at = dt_util.now().replace(hour=8, minute=30, second=0, microsecond=0)
+    entry.runtime_data._at_dose(at)
+    assert hass.states.get(eid(hass, entry, "event", "scheduled_dose_2")).state == "unknown"
