@@ -18,6 +18,7 @@ async def async_setup_entry(
     entities: list[BinarySensorEntity] = [
         ConnectionSensor(c, "connection"),
         PointSensor(c, "power", "switch", BinarySensorDeviceClass.POWER),
+        PointSensor(c, "calibrating", "CALSW", BinarySensorDeviceClass.RUNNING),
         PointSensor(c, "open_circuit", "OpenCircuit", BinarySensorDeviceClass.PROBLEM),
         PointSensor(c, "module_fault", "Fault_UART", BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC),
     ]

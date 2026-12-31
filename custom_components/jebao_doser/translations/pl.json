@@ -1,0 +1,172 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Jebao Doser",
+        "description": "Połączenie lokalne na porcie TCP 12416. Dozownik sam podaje kod dostępu, wystarczy adres IP.",
+        "data": {
+          "host": "Adres IP"
+        }
+      },
+      "details": {
+        "title": "Znaleziono dozownik",
+        "description": "Model: {model}",
+        "data": {
+          "name": "Nazwa",
+          "heads": "Liczba głowic"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie można połączyć się z dozownikiem",
+      "no_schema": "Nie udało się pobrać opisu parametrów tego modelu"
+    },
+    "abort": {
+      "already_configured": "Ten dozownik jest już skonfigurowany"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "heads": "Liczba głowic",
+          "ml_per_minute": "Domyślny przepływ głowicy (ml/min)"
+        },
+        "data_description": {
+          "ml_per_minute": "Przelicza ml na sekundy przy dawkach z Home Assistant, dopóki głowica nie ma zmierzonego przepływu. Około 50 dla DOSER 3.4."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connection": {
+        "name": "Połączenie lokalne"
+      },
+      "power": {
+        "name": "Zasilanie"
+      },
+      "open_circuit": {
+        "name": "Przerwa w obwodzie"
+      },
+      "module_fault": {
+        "name": "Błąd modułu Wi-Fi"
+      },
+      "dosing": {
+        "name": "Głowica {head} dozuje"
+      },
+      "calibrating": {
+        "name": "Kalibracja w toku"
+      }
+    },
+    "sensor": {
+      "schedule": {
+        "name": "Głowica {head} harmonogram"
+      },
+      "amount": {
+        "name": "Głowica {head} ilość na dobę"
+      },
+      "interval": {
+        "name": "Głowica {head} odstęp"
+      },
+      "last_dose": {
+        "name": "Głowica {head} ostatnia dawka"
+      }
+    },
+    "button": {
+      "dose": {
+        "name": "Głowica {head} podaj dawkę"
+      },
+      "start_calibration": {
+        "name": "Głowica {head} start kalibracji"
+      },
+      "stop_calibration": {
+        "name": "Stop kalibracji"
+      }
+    },
+    "number": {
+      "manual_dose": {
+        "name": "Głowica {head} dawka ręczna"
+      },
+      "flow": {
+        "name": "Głowica {head} przepływ"
+      },
+      "calibration_volume": {
+        "name": "Objętość kalibracji"
+      }
+    },
+    "switch": {
+      "schedule_enabled": {
+        "name": "Głowica {head} harmonogram włączony"
+      }
+    }
+  },
+  "services": {
+    "dose": {
+      "name": "Podaj dawkę",
+      "description": "Uruchamia jedną głowicę na podaną objętość (ml) albo czas (sekundy).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pompa",
+          "description": "Dozownik Jebao"
+        },
+        "head": {
+          "name": "Głowica",
+          "description": "Numer głowicy (1-8)"
+        },
+        "ml": {
+          "name": "ml",
+          "description": "Objętość, przeliczana na czas według przepływu głowicy"
+        },
+        "seconds": {
+          "name": "Sekundy",
+          "description": "Czas pracy zamiast ml"
+        }
+      }
+    },
+    "clear_schedule": {
+      "name": "Wyczyść harmonogram dozownika",
+      "description": "Usuwa wszystkie zaprogramowane dawki jednej głowicy i wyłącza jej harmonogram.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pompa",
+          "description": "Dozownik Jebao"
+        },
+        "head": {
+          "name": "Głowica",
+          "description": "Numer głowicy (1-8)"
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Ustaw harmonogram dozownika",
+      "description": "Zastępuje harmonogram jednej głowicy zapisany w dozowniku. Dawki działają także bez Home Assistant.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pompa",
+          "description": "Dozownik Jebao"
+        },
+        "head": {
+          "name": "Głowica",
+          "description": "Numer głowicy (1-8)"
+        },
+        "doses": {
+          "name": "Dawki",
+          "description": "Godziny i pełne ml, najwyżej jedna dawka na godzinę. Zastępuje wszystkie dawki głowicy."
+        },
+        "interval_days": {
+          "name": "Odstęp",
+          "description": "Dni między dniami dozowania (0 = codziennie). Puste = bez zmian."
+        },
+        "enabled": {
+          "name": "Włączony",
+          "description": "Włącza lub wyłącza harmonogram. Puste = bez zmian."
+        },
+        "max_ml_per_day": {
+          "name": "Limit dobowy",
+          "description": "Odrzuca harmonogram z większą sumą ml na dobę"
+        }
+      }
+    }
+  }
+}

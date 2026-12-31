@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
@@ -13,18 +17,36 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import CONF_HEADS, CONF_ML_PER_MINUTE, DEFAULT_HEADS, DEFAULT_ML_PER_MINUTE, DOMAIN
-from .lib import MAX_DOSE_SECONDS, PUMP_ERRORS, Dose, Doser, dosing
+from .const import (
+    CONF_HEADS, CONF_ML_PER_MINUTE, DEFAULT_CALIBRATION_ML, DEFAULT_HEADS, DEFAULT_ML_PER_MINUTE, DOMAIN,
+    NOMINAL_ML_PER_MINUTE,
+)
+from .lib import (
+    MAX_DOSE_SECONDS, PUMP_ERRORS, Dose, Doser, calibrating, dosing, encode_schedule, schedule, schedule_enabled,
+)
 
 CONFIRM_TIMEOUT = 3
 STOP_ATTEMPTS = 4
 STOP_RETRY_DELAY = 1
+
+CAL_STOP_ATTEMPTS = 10
 
 _LOGGER = logging.getLogger(__name__)
 
 
 def schema_cache(hass: HomeAssistant) -> str:
     return hass.config.path(".storage", DOMAIN)
+
+
+@dataclass
+class Calibration:
+    """A calibration run in progress."""
+
+    head: int
+    ml: int
+    started: float
+    limit: float
+    timer: asyncio.TimerHandle | None = None
 
 
 class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -36,6 +58,11 @@ class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_dose: dict[int, Dose] = {}
         self.ml_per_minute: float = entry.options.get(CONF_ML_PER_MINUTE, DEFAULT_ML_PER_MINUTE)
         self.manual_ml: dict[int, float] = {}
+        self.flow: dict[int, float] = {}  # measured ml/min of each head, set by calibration
+        self.calibration_ml: int = DEFAULT_CALIBRATION_ML
+        self.calibration: Calibration | None = None
+        self._cal_lock = asyncio.Lock()
+        self._status_count = 0
         self._dosing: set[int] = set()
         self.doser = Doser(
             entry.data[CONF_HOST],
@@ -55,6 +82,7 @@ class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _on_status(self, status: dict[str, Any]) -> None:
+        self._status_count += 1
         self.async_set_updated_data(status)
 
     @callback
@@ -66,9 +94,11 @@ class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not 1 <= head <= self.heads:
             raise HomeAssistantError(f"Head {head} does not exist")
         if seconds is None:
-            seconds = (ml or 0) * 60.0 / self.ml_per_minute
+            seconds = (ml or 0) * 60.0 / self.flow.get(head, self.ml_per_minute)
         if not 0 < seconds <= MAX_DOSE_SECONDS:
             raise HomeAssistantError(f"Dose must last between 0 and {MAX_DOSE_SECONDS} s (asked {seconds:.1f} s)")
+        if self.calibration or calibrating(self.data or {}):
+            raise HomeAssistantError("The pump is being calibrated")
         if head in self._dosing:
             raise HomeAssistantError(f"Head {head} is already dosing")
         if not self.connected:
@@ -131,3 +161,148 @@ class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self.doser.clear_schedule(head)
         except PUMP_ERRORS as err:
             raise HomeAssistantError(f"Pump not reachable: {err}") from err
+
+    # ---- confirmed writes ------------------------------------------------
+
+    async def _confirm(self, check: Callable[[dict[str, Any]], bool], values: dict[str, Any], attempts: int) -> bool:
+        """Write ``values`` and read back until ``check`` accepts the pump's status."""
+        for attempt in range(1, attempts + 1):
+            fresh = asyncio.Event()
+
+            try:
+                await self.doser.write(**values)
+                await asyncio.sleep(0.2)
+                count = self._status_count
+
+                def updated() -> None:
+                    # only a status received after the write counts, not the last known one
+                    if self._status_count > count and check(self.data or {}):
+                        fresh.set()
+
+                remove = self.async_add_listener(updated)
+                try:
+                    await self.doser.refresh()
+                    await asyncio.wait_for(fresh.wait(), CONFIRM_TIMEOUT)
+                    return True
+                finally:
+                    remove()
+            except PUMP_ERRORS as err:
+                _LOGGER.warning("Write not confirmed (attempt %s/%s): %s", attempt, attempts, err or type(err).__name__)
+            if attempt < attempts:
+                await asyncio.sleep(STOP_RETRY_DELAY)
+        return False
+
+    def _check_head(self, head: int) -> dict[str, Any]:
+        if not 1 <= head <= self.heads:
+            raise HomeAssistantError(f"Head {head} does not exist")
+        if not self.connected or not self.data:
+            raise HomeAssistantError("Pump not connected")
+        return self.data
+
+    async def async_set_schedule_enabled(self, head: int, enabled: bool) -> None:
+        self._check_head(head)
+        if enabled and self.calibration:
+            raise HomeAssistantError("The pump is being calibrated")
+        if not await self._confirm(lambda s: schedule_enabled(s, head) == enabled, {f"Timer{head}ON": enabled}, 3):
+            raise HomeAssistantError(f"The pump did not confirm the schedule switch of head {head}")
+
+    async def async_set_schedule(
+        self, head: int, doses: dict[str, int], interval_days: int | None, enabled: bool | None, max_ml_per_day: int
+    ) -> None:
+        """Replace the pump's own schedule of a head."""
+        data = self._check_head(head)
+        total = sum(doses.values())
+        if total > max_ml_per_day:
+            raise HomeAssistantError(f"{total} ml per day is over the limit of {max_ml_per_day} ml")
+        key = f"CH{head}SWTime"
+        try:
+            values: dict[str, Any] = {key: encode_schedule(doses, data[key])}
+        except (KeyError, ValueError) as err:
+            raise HomeAssistantError(f"Schedule not accepted: {err}") from err
+        if interval_days is not None:
+            values[f"IntervalT{head}"] = interval_days
+        if enabled is not None:
+            if enabled and self.calibration:
+                raise HomeAssistantError("The pump is being calibrated")
+            values[f"Timer{head}ON"] = enabled
+        if not await self._confirm(lambda s: all(s.get(k) == v for k, v in values.items()), values, 3):
+            raise HomeAssistantError(f"The pump did not confirm the new schedule of head {head}: check it")
+
+    # ---- calibration -----------------------------------------------------
+    # The pump runs from CALSW on to CALSW off and stores that time (time1) as the time
+    # needed for Calib1 ml on the head selected by CALSet. The user stops it by hand.
+
+    async def async_start_calibration(self, head: int) -> None:
+        async with self._cal_lock:
+            data = self._check_head(head)
+            if not {"CALSW", "CALSet", "Calib1"} <= data.keys():
+                raise HomeAssistantError("This pump model has no calibration")
+            if self.calibration or calibrating(data):
+                raise HomeAssistantError("A calibration is already running")
+            if self._dosing or any(dosing(data, h) for h in range(1, self.heads + 1)):
+                raise HomeAssistantError("A head is running: wait until it stops")
+            if any(schedule_enabled(data, h) and schedule(data, h) for h in range(1, self.heads + 1)):
+                raise HomeAssistantError("Switch off the schedule of every head first")
+            ml = self.calibration_ml
+            attr = next(a for a in self.doser.schema.attrs if a["name"] == "CALSet")
+            names = attr.get("enum") or []
+            selected = names[head - 1] if head <= len(names) else head - 1
+            if not await self._confirm(
+                lambda s: s.get("Calib1") == ml and s.get("CALSet") == selected, {"Calib1": ml, "CALSet": head - 1}, 3
+            ):
+                raise HomeAssistantError("The pump did not accept the calibration settings")
+            limit = min(240.0, ml * 60 / NOMINAL_ML_PER_MINUTE * 3)
+            self.calibration = cal = Calibration(head, ml, time.monotonic(), limit)
+            cal.timer = self.hass.loop.call_later(limit, self._calibration_timeout)
+            try:
+                # one attempt: a repeated start would spoil the measured time
+                if not await self._confirm(calibrating, {"CALSW": True}, 1):
+                    raise HomeAssistantError(f"The pump did not confirm the calibration of head {head}")
+            except BaseException:
+                await asyncio.shield(self._end_calibration())
+                raise
+            self.async_update_listeners()
+
+    @callback
+    def _calibration_timeout(self) -> None:
+        self.hass.async_create_task(self.async_abort_calibration("time limit reached"))
+
+    async def _end_calibration(self) -> bool:
+        cal, self.calibration = self.calibration, None
+        if cal and cal.timer:
+            cal.timer.cancel()
+        stopped = await self._confirm(lambda s: not calibrating(s), {"CALSW": False}, CAL_STOP_ATTEMPTS)
+        if not stopped:
+            _LOGGER.error("Calibration stop not confirmed: the pump may still be running")
+            self._notify("**The pump did not confirm the stop and may still be running. Unplug it.**")
+        self.async_update_listeners()
+        return stopped
+
+    async def async_stop_calibration(self) -> None:
+        """The cylinder shows the set volume: stop, and keep the measured flow."""
+        cal, now = self.calibration, time.monotonic()
+        stopped = await asyncio.shield(self._end_calibration())
+        if not stopped:
+            raise HomeAssistantError("Could not stop the calibration: the pump may still be running, unplug it")
+        if cal is None:
+            return
+        seconds = now - cal.started
+        self.flow[cal.head] = round(cal.ml * 60 / seconds, 1)
+        self._notify(
+            f"Head {cal.head}: {cal.ml} ml in {seconds:.1f} s ({self.flow[cal.head]} ml/min). "
+            f"Time stored in the pump: {(self.data or {}).get('time1')} s. "
+            "Check it with a dose into a measuring cylinder."
+        )
+        self.async_update_listeners()
+
+    async def async_abort_calibration(self, reason: str) -> None:
+        cal = self.calibration
+        if cal is None:
+            return
+        await asyncio.shield(self._end_calibration())
+        self._notify(f"Calibration of head {cal.head} aborted ({reason}). Repeat it: the pump may have stored a wrong time.")
+
+    def _notify(self, message: str) -> None:
+        persistent_notification.async_create(
+            self.hass, message, title="Jebao Doser", notification_id=f"{DOMAIN}_{self.config_entry.entry_id}"
+        )

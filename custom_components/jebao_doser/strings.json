@@ -54,6 +54,9 @@
       },
       "dosing": {
         "name": "Head {head} dosing"
+      },
+      "calibrating": {
+        "name": "Calibrating"
       }
     },
     "sensor": {
@@ -73,11 +76,28 @@
     "button": {
       "dose": {
         "name": "Head {head} dose"
+      },
+      "start_calibration": {
+        "name": "Head {head} start calibration"
+      },
+      "stop_calibration": {
+        "name": "Stop calibration"
       }
     },
     "number": {
       "manual_dose": {
         "name": "Head {head} manual dose"
+      },
+      "flow": {
+        "name": "Head {head} flow"
+      },
+      "calibration_volume": {
+        "name": "Calibration volume"
+      }
+    },
+    "switch": {
+      "schedule_enabled": {
+        "name": "Head {head} schedule enabled"
       }
     }
   },
@@ -115,6 +135,36 @@
         "head": {
           "name": "Head",
           "description": "Head number (1-8)"
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Set pump schedule",
+      "description": "Replace the pump's own schedule of one head. Doses run in the pump, also without Home Assistant.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pump",
+          "description": "The Jebao doser"
+        },
+        "head": {
+          "name": "Head",
+          "description": "Head number (1-8)"
+        },
+        "doses": {
+          "name": "Doses",
+          "description": "Times and whole ml, at most one dose per hour. Replaces every dose of the head."
+        },
+        "interval_days": {
+          "name": "Interval",
+          "description": "Days between dosing days (0 = every day). Unchanged if empty."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Switch the schedule on or off. Unchanged if empty."
+        },
+        "max_ml_per_day": {
+          "name": "Daily limit",
+          "description": "Refuse a schedule with more ml per day than this"
         }
       }
     }
