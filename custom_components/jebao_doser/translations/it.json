@@ -54,6 +54,9 @@
       },
       "dosing": {
         "name": "Testa {head} in dosaggio"
+      },
+      "calibrating": {
+        "name": "Calibrazione in corso"
       }
     },
     "sensor": {
@@ -73,11 +76,28 @@
     "button": {
       "dose": {
         "name": "Testa {head} dosa"
+      },
+      "start_calibration": {
+        "name": "Avvia calibrazione testa {head}"
+      },
+      "stop_calibration": {
+        "name": "Ferma calibrazione"
       }
     },
     "number": {
       "manual_dose": {
         "name": "Testa {head} dose manuale"
+      },
+      "flow": {
+        "name": "Portata testa {head}"
+      },
+      "calibration_volume": {
+        "name": "Volume di calibrazione"
+      }
+    },
+    "switch": {
+      "schedule_enabled": {
+        "name": "Programma testa {head} attivo"
       }
     }
   },
@@ -115,6 +135,36 @@
         "head": {
           "name": "Testa",
           "description": "Numero della testa (1-8)"
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Imposta programma della pompa",
+      "description": "Sostituisce il programma interno di una testa. Le dosi partono dalla pompa, anche senza Home Assistant.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pompa",
+          "description": "La pompa Jebao"
+        },
+        "head": {
+          "name": "Testa",
+          "description": "Numero della testa (1-8)"
+        },
+        "doses": {
+          "name": "Dosi",
+          "description": "Orari e ml interi, al massimo una dose per ora. Sostituisce tutte le dosi della testa."
+        },
+        "interval_days": {
+          "name": "Intervallo",
+          "description": "Giorni tra i giorni di dosaggio (0 = ogni giorno). Invariato se vuoto."
+        },
+        "enabled": {
+          "name": "Attivo",
+          "description": "Attiva o disattiva il programma. Invariato se vuoto."
+        },
+        "max_ml_per_day": {
+          "name": "Limite giornaliero",
+          "description": "Rifiuta un programma con più ml al giorno"
         }
       }
     }

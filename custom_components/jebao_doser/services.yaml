@@ -42,3 +42,39 @@ clear_schedule:
           min: 1
           max: 8
           mode: box
+set_schedule:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: jebao_doser
+    head:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 8
+          mode: box
+    doses:
+      required: true
+      example: '{"05:00": 10, "08:00": 10}'
+      selector:
+        object:
+    interval_days:
+      selector:
+        number:
+          min: 0
+          max: 30
+          mode: box
+    enabled:
+      selector:
+        boolean:
+    max_ml_per_day:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 9999
+          unit_of_measurement: mL
+          mode: box

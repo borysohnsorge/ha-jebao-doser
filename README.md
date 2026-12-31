@@ -1,18 +1,20 @@
 # Jebao Doser for Home Assistant — local, no cloud (HACS)
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-[![Release](https://img.shields.io/github/v/release/m0s4ik/ha-jebao-doser)](https://github.com/m0s4ik/ha-jebao-doser/releases)
-[![Validate](https://github.com/m0s4ik/ha-jebao-doser/actions/workflows/validate.yml/badge.svg)](https://github.com/m0s4ik/ha-jebao-doser/actions/workflows/validate.yml)
+[![Release](https://img.shields.io/github/v/release/borysohnsorge/ha-jebao-doser)](https://github.com/borysohnsorge/ha-jebao-doser/releases)
+[![Validate](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml/badge.svg)](https://github.com/borysohnsorge/ha-jebao-doser/actions/workflows/validate.yml)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.2%2B-41BDF5?logo=homeassistant)](https://www.home-assistant.io/)
-[![License: MIT](https://img.shields.io/github/license/m0s4ik/ha-jebao-doser)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/borysohnsorge/ha-jebao-doser)](LICENSE)
 
 <p align="center"><img src="images/jebao-doser-3.4.jpg" alt="Jebao DOSER 3.4 WiFi 4-head aquarium dosing pump" width="560"><br><sub>Jebao DOSER 3.4 WiFi (product image © Jebao)</sub></p>
 
 Home Assistant custom integration for **Jebao WiFi aquarium dosing pumps**: Jebao **DOSER 3.4** (tested) and other Gizwits based Jebao dosers (**DOSER 3.1**, **DOSER 3.2**, **MD 4.4**). It talks to the pump over the **local network** (local push), with no Jebao/Gizwits cloud and no account.
 
+> **Fork** of [m0s4ik/ha-jebao-doser](https://github.com/m0s4ik/ha-jebao-doser). Added here: pump calibration, editing the pump's own schedule, flow per head, Polish translation, ESP8266 modules (`00ESP826`, firmware 04020037: wrong product key in the original) and a 5 s heartbeat (these modules drop a client after about 14 s of silence).
+
 See in Home Assistant when each head doses, the dosing schedule (times, ml per day, interval in days), the last dose of every head and the pump alarms, and use them in automations: for example a notification if a scheduled dose did not run, or if the pump goes offline.
 
-Built on the **[jebao-doser](https://github.com/m0s4ik/jebao-doser)** Python library (also usable on its own, from the command line).
+Includes a copy of the **[jebao-doser](https://github.com/m0s4ik/jebao-doser)** Python library by m0s4ik, with the fixes above (`custom_components/jebao_doser/gizwits`).
 
 ## Supported pumps
 
@@ -45,10 +47,40 @@ Per head (`N` = 1…4):
 | `sensor` Head N last dose | timestamp of the last dose, attribute `duration` (s); kept across restarts |
 | `button` Head N dose | runs the head for its manual dose |
 | `number` Head N manual dose | amount of the manual dose (ml), remembered |
+| `number` Head N flow | ml/min used for doses started from Home Assistant; set by the calibration, or by hand |
+| `switch` Head N schedule enabled | the pump's own schedule of the head on/off |
+| `button` Head N start calibration | see [Calibration](#calibration) |
 
-Pump: local connection, power, open circuit alarm, Wi-Fi module fault. Translations: English, Italian.
+Pump: local connection, power, open circuit alarm, Wi-Fi module fault. Calibration: `number` calibration volume, `button` stop calibration, `binary_sensor` calibrating. Translations: English, Italian, Polish.
 
 Manual doses (from Home Assistant, the app or the buttons on the pump) are pushed by the pump the moment they happen. **Scheduled doses are not reported by the pump** (they run, but it does not say so): to be sure a dose ran, let Home Assistant start it (see below) or watch the power draw of the pump's plug.
+
+## Calibration
+
+The pump stores how long each head needs for a volume. It runs from start to stop, and **you** stop it when the measuring cylinder shows the volume.
+
+1. Switch off the schedule of every head (`switch` Head N schedule enabled). Keep the pump horizontal.
+2. Fill the tube of the head (Head N dose), then put its outlet in an **empty measuring cylinder**, not in the tank.
+3. Set **Calibration volume** (10 to 100 ml, in steps of 10) close to a single dose.
+4. Press **Head N start calibration**, and **Stop calibration** exactly at that volume. A notification shows the time and the flow.
+5. Check with a real dose into the cylinder, then switch the schedules back on.
+
+Without a stop, the pump is stopped after three times the nominal duration, and the calibration must be repeated. If the stop cannot be confirmed you get an error: **unplug the pump**. Stay next to it while it runs.
+
+## Pump schedule
+
+`jebao_doser.set_schedule` replaces the schedule stored in the pump, which then runs without Home Assistant:
+
+```yaml
+action: jebao_doser.set_schedule
+data:
+  config_entry_id: <your pump>
+  head: 1
+  doses: {"05:00": 10, "08:00": 10, "11:00": 10}   # whole ml, at most one dose per hour
+  interval_days: 0       # optional, 0 = every day
+  enabled: true          # optional
+  max_ml_per_day: 100    # optional safety limit, default 100
+```
 
 ## Dosing from Home Assistant
 
@@ -62,13 +94,11 @@ data:
   ml: 4          # or: seconds: 5
 ```
 
-The amount is turned into a run time with the flow set in the integration options (default 50 ml/min per head, the DOSER 3.4 spec: measure yours for accuracy). Home Assistant waits for the pump to confirm the head started (up to 3 s), otherwise it stops it and raises an error. The stop is always sent, retried up to 4 times and waited for until the pump reports the head off: if it cannot be confirmed the action fails with an error (the pump may still be running), so an automation does not carry on as if the dose went fine. Up to 120 s per dose. Writes change only the head being dosed, like the vendor app: schedules are not touched.
+The amount is turned into a run time with the flow of the head (`number` Head N flow). Until it is measured, the flow in the integration options is used (default 50 ml/min). Home Assistant waits for the pump to confirm the head started (up to 3 s), otherwise it stops it and raises an error. The stop is always sent, retried up to 4 times and waited for until the pump reports the head off: if it cannot be confirmed the action fails with an error (the pump may still be running), so an automation does not carry on as if the dose went fine. Up to 120 s per dose. Writes change only the head being dosed, like the vendor app: schedules are not touched.
 
 ## Install
 
-Home Assistant installs the [jebao-doser](https://pypi.org/project/jebao-doser/) library from PyPI by itself: nothing else to install.
-
-**HACS**: *HACS → ⋮ → Custom repositories* → `https://github.com/m0s4ik/ha-jebao-doser`, category *Integration* → install → restart Home Assistant.
+**HACS**: *HACS → ⋮ → Custom repositories* → `https://github.com/borysohnsorge/ha-jebao-doser`, category *Integration* → install → restart Home Assistant.
 
 **Manual**: copy `custom_components/jebao_doser` into your `config/custom_components/` and restart.
 
@@ -105,7 +135,7 @@ automation:
 
 ## Notes
 
-- `jebao_doser.clear_schedule` deletes the pump's own schedule of a head and switches it off (the clock icon in the Jebao app). Editing the pump's schedules is not exposed yet.
+- `jebao_doser.clear_schedule` deletes the pump's own schedule of a head and switches it off (the clock icon in the Jebao app).
 - The vendor app keeps working: the pump stays connected to its cloud.
 - Security: anyone who can reach the pump on TCP 12416 can control it. Keep it on an isolated IoT network and allow that port only from Home Assistant.
 
