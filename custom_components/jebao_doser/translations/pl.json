@@ -136,6 +136,19 @@
       "schedule_enabled": {
         "name": "Głowica {head} harmonogram włączony"
       }
+    },
+    "event": {
+      "scheduled_dose": {
+        "name": "Głowica {head} dawka z harmonogramu",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "due": "Według planu (bez potwierdzenia)",
+              "confirmed": "Potwierdzona przez dozownik"
+            }
+          }
+        }
+      }
     }
   },
   "services": {

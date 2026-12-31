@@ -136,6 +136,19 @@
       "schedule_enabled": {
         "name": "Programma testa {head} attivo"
       }
+    },
+    "event": {
+      "scheduled_dose": {
+        "name": "Dose programmata testa {head}",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "due": "Prevista (non confermata)",
+              "confirmed": "Confermata dalla pompa"
+            }
+          }
+        }
+      }
     }
   },
   "services": {

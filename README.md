@@ -48,6 +48,7 @@ Per head (`N` = 1…4):
 | `button` Head N dose | runs the head for its manual dose |
 | `number` Head N manual dose | amount of the manual dose (ml), remembered |
 | `number` Head N flow | ml/min used for doses started from Home Assistant; set by the calibration, or by hand |
+| `event` Head N scheduled dose | `due`: the pump's schedule has a dose now (calculated, **not** proof that it ran); `confirmed`: the pump was seen dosing |
 | `switch` Head N schedule enabled | the pump's own schedule of the head on/off |
 | `button` Head N start calibration | see [Calibration](#calibration) |
 
@@ -109,6 +110,8 @@ Then *Settings → Devices & services → Add integration → **Jebao Doser (loc
 ## ⚠️ Known limitation of the pump: scheduled doses are not reported
 
 This is a behaviour of the **pump firmware**, not of this integration. Doses that run from the pump's **own schedule** (set in the Jebao app) are **not reported** by the pump at all: nothing on the local connection and nothing to the cloud (verified with packet captures, Jebao DOSER 3.4, firmware 04X3000R). So `Head N dosing` and `Head N last dose` only see doses started from Home Assistant, the app or the buttons on the pump.
+
+This integration therefore reads the status every second around each scheduled dose. If your pump shows the head running, `Head N scheduled dose` becomes `confirmed` and `Head N last dose` is updated. If it does not, you only get `due` at the scheduled time: calculated from the schedule, it does not prove that the pump dosed. With an interval above 0 there is no `due`, because the pump does not tell on which days it doses.
 
 If you want to be sure every dose runs, **schedule the doses in Home Assistant** with the `jebao_doser.dose` action instead of the pump's schedule: the pump confirms each dose, and you can be notified if it does not. Clear the pump's own schedule to avoid double dosing, with the **`jebao_doser.clear_schedule`** action (head number) or in the Jebao app.
 
