@@ -18,7 +18,7 @@
 
 Home Assistant custom integration for **Jebao WiFi aquarium dosing pumps**: Jebao **DOSER 3.4** (tested) and other Gizwits based Jebao dosers (**DOSER 3.1**, **DOSER 3.2**, **MD 4.4**). It talks to the pump over the **local network** (local push), with no Jebao/Gizwits cloud and no account.
 
-See in Home Assistant when each head doses, the dosing schedule (times, ml per day, interval in days), the last dose of every head and the pump alarms, and use them in automations: for example a notification if a scheduled dose did not run, or if the pump goes offline.
+See in Home Assistant when each head doses, the dosing schedule (times, ml per day, interval in days), the last dose of every head and the pump alarms, and use them in automations: for example a notification if a dose started from Home Assistant fails, or if the pump goes offline.
 
 Includes a copy of the **[jebao-doser](https://github.com/m0s4ik/jebao-doser)** Python library by m0s4ik, with the fixes above (`custom_components/jebao_doser/gizwits`).
 
@@ -52,7 +52,8 @@ The badges at the top show the latest [release](https://github.com/borysohnsorge
 
 | Version | Changes |
 |---|---|
-| **0.6.0** | scheduled doses in Activity (`due` / `confirmed`) |
+| **0.6.1** | no more status reads around scheduled doses, no `confirmed`: the pump never shows these doses |
+| **0.6.0** | scheduled doses in Activity |
 | **0.5.0** | schedule editor under *Configure* |
 | **0.4.0** | calibration, `set_schedule`, schedule switches, flow per head, fixes for ESP8266 modules, Polish |
 | 0.3.1 | last version of the original, where this fork starts |
@@ -73,7 +74,7 @@ Per head (`N` = 1…4):
 | `button` Head N dose | runs the head for its manual dose |
 | `number` Head N manual dose | amount of the manual dose (ml), remembered |
 | `number` Head N flow | ml/min used for doses started from Home Assistant; set by the calibration, or by hand |
-| `event` Head N scheduled dose | `due`: the pump's schedule has a dose now (calculated, **not** proof that it ran); `confirmed`: the pump was seen dosing |
+| `event` Head N scheduled dose | `due`: the pump's schedule has a dose now (calculated, **not** proof that it ran) |
 | `switch` Head N schedule enabled | the pump's own schedule of the head on/off |
 | `button` Head N start calibration | see [Calibration](#calibration) |
 
@@ -136,9 +137,11 @@ Then *Settings → Devices & services → Add integration → **Jebao Doser (loc
 
 This is a behaviour of the **pump firmware**, not of this integration. Doses that run from the pump's **own schedule** (set in the Jebao app) are **not reported** by the pump at all: nothing on the local connection and nothing to the cloud (verified with packet captures, Jebao DOSER 3.4, firmware 04X3000R). So `Head N dosing` and `Head N last dose` only see doses started from Home Assistant, the app or the buttons on the pump.
 
-This integration therefore reads the status every second around each scheduled dose. If your pump shows the head running, `Head N scheduled dose` becomes `confirmed` and `Head N last dose` is updated. If it does not, you only get `due` at the scheduled time: calculated from the schedule, it does not prove that the pump dosed. With an interval above 0 there is no `due`, because the pump does not tell on which days it doses.
+Reading the status during a dose does not help either: on a DOSER 3.4 with firmware 04020037 (ESP8266 module), read about every second while a scheduled dose ran for 15 s, no field changed.
 
-If you want to be sure every dose runs, **schedule the doses in Home Assistant** with the `jebao_doser.dose` action instead of the pump's schedule: the pump confirms each dose, and you can be notified if it does not. Clear the pump's own schedule to avoid double dosing, with the **`jebao_doser.clear_schedule`** action (head number) or in the Jebao app.
+So `Head N scheduled dose` shows `due` at the scheduled time: calculated from the schedule in the pump, it does **not** prove that the pump dosed. With an interval above 0 there is no `due`, because the pump does not tell on which days it doses.
+
+If you want to be sure every dose runs, **schedule the doses in Home Assistant** with the `jebao_doser.dose` action instead of the pump's schedule: the pump confirms each dose, and you can be notified if it does not. The price: start and stop are then separate commands over the network, so if the connection is lost during a dose the head can keep running. Clear the pump's own schedule to avoid double dosing, with the **`jebao_doser.clear_schedule`** action (head number) or in the Jebao app.
 
 ```yaml
 automation:

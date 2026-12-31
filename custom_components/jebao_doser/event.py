@@ -20,11 +20,11 @@ async def async_setup_entry(
 
 
 class ScheduledDose(DoserEntity, EventEntity):
-    """``due``: the schedule says the pump doses now. ``confirmed``: the pump was seen dosing."""
+    """``due``: the schedule says the pump doses now. The pump does not confirm it."""
 
     _attr_translation_key = "scheduled_dose"
     _attr_icon = "mdi:calendar-check"
-    _attr_event_types = ["due", "confirmed"]
+    _attr_event_types = ["due"]
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -37,7 +37,7 @@ class ScheduledDose(DoserEntity, EventEntity):
         return True
 
     @callback
-    def _on_event(self, head: int, kind: str, attributes: dict[str, Any]) -> None:
+    def _on_event(self, head: int, attributes: dict[str, Any]) -> None:
         if head == self.head:
-            self._trigger_event(kind, attributes)
+            self._trigger_event("due", attributes)
             self.async_write_ha_state()
