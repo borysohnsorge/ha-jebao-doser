@@ -7,7 +7,7 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components import persistent_notification
@@ -34,9 +34,6 @@ STOP_ATTEMPTS = 4
 STOP_RETRY_DELAY = 1
 
 CAL_STOP_ATTEMPTS = 10
-WATCH_INTERVAL = 1
-WATCH_BEFORE = 30  # seconds before a scheduled dose
-WATCH_AFTER = 60  # and after its expected end: the clock of the pump may be off
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,10 +67,8 @@ class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.calibration: Calibration | None = None
         self._cal_lock = asyncio.Lock()
         self._status_count = 0
-        self._watched: dict[int, float] = {}  # head -> loop time until which its scheduled dose is awaited
-        self._watch_task: asyncio.Task | None = None
-        # called with head, event type and attributes of scheduled doses
-        self.schedule_listeners: list[Callable[[int, str, dict[str, Any]], None]] = []
+        # called with head and attributes when a scheduled dose is due
+        self.schedule_listeners: list[Callable[[int, dict[str, Any]], None]] = []
         self._dosing: set[int] = set()
         self.doser = Doser(
             entry.data[CONF_HOST],
@@ -90,8 +85,6 @@ class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def _on_dose(self, dose: Dose) -> None:
         self.last_dose[dose.head] = dose
-        if self._watched.pop(dose.head, None) is not None and dose.head not in self._dosing:
-            self._schedule_event(dose.head, "confirmed", {"duration": dose.duration})
 
     @callback
     def _on_status(self, status: dict[str, Any]) -> None:
@@ -321,68 +314,25 @@ class DoserCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     # ---- doses of the pump's own schedule --------------------------------
-    # The pump does not push them. So its status is read every second around the time of a
-    # dose: if the pump shows the head running, the dose is confirmed (and is the last dose).
+    # The pump never reports them: not by itself, and not in its status while the head runs
+    # (firmware 04020037, status read about every second during a dose). So they can only be
+    # calculated from the schedule.
 
     def async_track_schedule(self) -> Callable[[], None]:
         """Follow the schedule stored in the pump. Returns a function that stops it."""
-        stops = [
-            async_track_time_change(self.hass, self._before_dose, second=60 - WATCH_BEFORE),
-            async_track_time_change(self.hass, self._at_dose, second=0),
-        ]
-
-        def stop() -> None:
-            for remove in stops:
-                remove()
-            if self._watch_task:
-                self._watch_task.cancel()
-
-        return stop
-
-    def _scheduled(self, at: datetime) -> dict[int, int]:
-        """Heads with a dose at this minute, and its ml."""
-        data = self.data or {}
-        if not data.get("switch"):
-            return {}
-        clock = dt_util.as_local(at).strftime("%H:%M")
-        return {
-            head: d["amount"]
-            for head in range(1, self.heads + 1)
-            if schedule_enabled(data, head)
-            for d in schedule(data, head)
-            if d["time"] == clock
-        }
-
-    @callback
-    def _before_dose(self, now: datetime) -> None:
-        for head, ml in self._scheduled(now + timedelta(seconds=WATCH_BEFORE)).items():
-            seconds = ml * 60 / self.flow.get(head, self.ml_per_minute)
-            self._watched[head] = self.hass.loop.time() + WATCH_BEFORE + seconds + WATCH_AFTER
-        if self._watched and (self._watch_task is None or self._watch_task.done()):
-            self._watch_task = self.config_entry.async_create_background_task(
-                self.hass, self._watch(), "jebao_doser scheduled doses"
-            )
+        return async_track_time_change(self.hass, self._at_dose, second=0)
 
     @callback
     def _at_dose(self, now: datetime) -> None:
-        for head, ml in self._scheduled(now).items():
+        data = self.data or {}
+        if not data.get("switch"):
+            return
+        clock = dt_util.as_local(now).strftime("%H:%M")
+        for head in range(1, self.heads + 1):
             # with an interval, the pump does not tell on which days it doses
-            if not interval(self.data or {}, head):
-                self._schedule_event(head, "due", {"ml": ml, "pump_connected": self.connected})
-
-    async def _watch(self) -> None:
-        while self._watched:
-            try:
-                await self.doser.refresh()
-            except PUMP_ERRORS as err:
-                _LOGGER.debug("Status read failed: %s", err)
-            await asyncio.sleep(WATCH_INTERVAL)
-            now = self.hass.loop.time()
-            for head, until in list(self._watched.items()):
-                if now > until and not dosing(self.data or {}, head):
-                    self._watched.pop(head, None)
-
-    @callback
-    def _schedule_event(self, head: int, kind: str, attributes: dict[str, Any]) -> None:
-        for listener in list(self.schedule_listeners):
-            listener(head, kind, attributes)
+            if not schedule_enabled(data, head) or interval(data, head):
+                continue
+            for dose in schedule(data, head):
+                if dose["time"] == clock:
+                    for listener in list(self.schedule_listeners):
+                        listener(head, {"ml": dose["amount"], "pump_connected": self.connected})
